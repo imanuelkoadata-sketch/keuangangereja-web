@@ -19,17 +19,18 @@ import RealisasiTahunan from './pages/RealisasiTahunan';
 import RekapTahunan from './pages/RekapTahunan';
 import WartaKeuangan from './pages/WartaKeuangan';
 
+// 1. Ekstraksi menuItems ke luar agar bisa diakses global oleh Desktop & Mobile
+const menuItems = [
+  { path: '/', label: 'Dashboard Utama', icon: '🏠' },
+  { path: '/catatan', label: 'Catatan Keuangan', icon: '📝' },
+  { path: '/warta', label: 'Warta Keuangan', icon: '📰' },
+  { path: '/administrasi', label: 'Administrasi', icon: '📂' },
+  { path: '/laporantahunan', label: 'Laporan Tahunan', icon: '📊' },
+  { path: '/manajemen', label: 'Manajemen Data', icon: '⚙️' },
+];
+
 function Sidebar() {
   const location = useLocation();
-
-  const menuItems = [
-    { path: '/', label: 'Dashboard Utama', icon: '🏠' },
-    { path: '/catatan', label: 'Catatan Keuangan', icon: '📝' },
-    { path: '/warta', label: 'Warta Keuangan', icon: '📢' },
-    { path: '/administrasi', label: 'Administrasi', icon: '🗂️' },
-    { path: '/laporantahunan', label: 'Laporan Tahunan', icon: '📊' },
-    { path: '/manajemen', label: 'Manajemen Data', icon: '⚙️' },
-  ];
 
   return (
     <div className="w-64 bg-white border-r border-[#e0e0e0] flex-col hidden md:flex min-h-screen">
@@ -41,7 +42,6 @@ function Sidebar() {
       </div>
       <nav className="flex-1 p-4 space-y-2">
         {menuItems.map((item) => {
-          // Logika aktif diperbaiki agar sub-halaman tetap membuat menu utama menyala
           const aktif = location.pathname.startsWith(item.path) && (item.path !== '/' || location.pathname === '/');
           
           return (
@@ -60,6 +60,50 @@ function Sidebar() {
   );
 }
 
+// 2. Komponen MobileNav Baru
+function MobileNav() {
+  const location = useLocation();
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <div className="md:hidden flex flex-col relative z-50">
+      <header className="bg-white border-b border-[#e0e0e0] p-4 flex justify-between items-center shadow-sm">
+        <div className="flex items-center gap-3">
+          <button 
+            onClick={() => setIsOpen(!isOpen)} 
+            className="text-[#2c3e50] hover:text-[#0d47a1] focus:outline-none transition-colors"
+          >
+            <span className="text-2xl font-bold">{isOpen ? '✕' : '☰'}</span>
+          </button>
+          <h1 className="text-lg font-bold text-[#2c3e50]">Keuangan Gereja</h1>
+        </div>
+        <span className="text-[10px] font-bold bg-[#e3f2fd] text-[#0d47a1] px-2 py-1 rounded-md">Sekretaris</span>
+      </header>
+
+      {/* Dropdown Menu Seluler */}
+      {isOpen && (
+        <nav className="absolute top-full left-0 w-full bg-white shadow-xl border-b border-[#e0e0e0] flex flex-col p-2 space-y-1 z-40">
+          {menuItems.map((item) => {
+            const aktif = location.pathname.startsWith(item.path) && (item.path !== '/' || location.pathname === '/');
+            
+            return (
+              <Link 
+                key={item.path} 
+                to={item.path}
+                onClick={() => setIsOpen(false)} // Otomatis tertutup saat menu dipilih
+                className={`flex items-center gap-3 px-4 py-3 rounded-lg font-bold transition-colors ${aktif ? 'bg-[#e3f2fd] text-[#0d47a1]' : 'text-[#34495e] hover:bg-[#f8f9fa]'}`}
+              >
+                <span className="text-xl">{item.icon}</span>
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
+      )}
+    </div>
+  );
+}
+
 export default function App() {
   const [transaksiGlobal, setTransaksiGlobal] = useState([]);
   const [pengaturanGlobal, setPengaturanGlobal] = useState({});
@@ -72,7 +116,6 @@ export default function App() {
 
   const tarikDataFirebase = async (idInput) => {
     if (!idInput) return alert("Masukkan ID Sinkronisasi Pusat!");
-    
     setLoadingGlobal(true);
     try {
       const qPengaturan = query(collection(db, "pengaturan"), where("id_gereja", "==", idInput));
@@ -103,7 +146,6 @@ export default function App() {
       
       setIdGerejaGlobal(idInput);
       setDataTersedia(true);
-      
       alert("Sinkronisasi Berhasil! Seluruh data (Transaksi, Anggaran & Identitas) telah masuk ke memori web.");
     } catch (error) {
       console.error(error);
@@ -118,11 +160,10 @@ export default function App() {
       <div className="min-h-screen bg-[#f0f4f8] flex font-sans">
         <Sidebar />
         
-        <div className="flex-1 flex flex-col overflow-hidden">
-          <header className="bg-white border-b border-[#e0e0e0] p-4 flex md:hidden justify-between items-center shadow-sm">
-            <h1 className="text-lg font-bold text-[#2c3e50]">Keuangan Gereja</h1>
-            <span className="text-[10px] font-bold bg-[#e3f2fd] text-[#0d47a1] px-2 py-1 rounded-md">Sekretaris</span>
-          </header>
+        <div className="flex-1 flex flex-col overflow-hidden relative">
+          
+          {/* 3. Integrasi MobileNav Menggantikan Header Statis Lama */}
+          <MobileNav />
 
           <main className="flex-1 overflow-y-auto p-4 md:p-8 relative print:p-0 print:bg-white print:overflow-visible">
             
@@ -148,7 +189,6 @@ export default function App() {
                   transaksiGlobal={transaksiGlobal}
                 />
               } />
-              
               <Route path="/catatan" element={<CatatanKeuangan transaksiGlobal={transaksiGlobal} />} />
               <Route path="/warta" element={<WartaKeuangan transaksiGlobal={transaksiGlobal} pengaturanGlobal={pengaturanGlobal} />} />
               <Route path="/administrasi" element={<Administrasi />} />
